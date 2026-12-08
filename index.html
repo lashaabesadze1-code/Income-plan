@@ -70,6 +70,8 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-
 .st{font-size:13px;color:var(--muted);text-align:right}
 .st.pos{color:var(--ok);font-weight:600}.st.neg{color:var(--warn);font-weight:600}
 input[type=number]{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.f select{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+input[type=number]:focus,.f select:focus{outline:2px solid var(--accent);outline-offset:1px}
 input[type=number]:focus{outline:2px solid var(--accent);outline-offset:1px}
 .day.rest input[type=number]{opacity:.65}
 .rc{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;padding:6px 0}
@@ -120,7 +122,8 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
     <div class="in">
       <div class="set">
         <label class="f"><span class="k" id="tgtLbl">თვის მიზანი (₾)</span><input type="number" inputmode="numeric" id="target" min="0" step="50"></label>
-        <label class="f"><span class="k">კურსი (₾ / $)</span><input type="number" inputmode="decimal" id="rate" min="0.1" step="0.01"></label>
+        <label class="f"><span class="k">მეორე ვალუტა</span><select id="cur"><option value="none">არცერთი</option><option value="USD">დოლარი ($)</option><option value="EUR">ევრო (€)</option></select></label>
+        <label class="f" id="rateWrap"><span class="k" id="rateLbl">კურსი (₾ / $)</span><input type="number" inputmode="decimal" id="rate" min="0.1" step="0.01"></label>
         <label class="f"><span class="k">მაქსიმუმი ერთ დღეზე (₾)</span><input type="number" inputmode="numeric" id="cap" min="1" step="5"></label>
       </div>
       <div class="note">
@@ -140,13 +143,14 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
   var WD=["კვი","ორშ","სამ","ოთხ","ხუთ","პარ","შაბ"];
   var MONTHS=[{y:2026,m:11}];
   for(var mm=0;mm<12;mm++) MONTHS.push({y:2027,m:mm});
-  var ST={rate:2.62,cap:150,months:{}};
+  var ST={cap:150,cur:"USD",rates:{USD:2.62,EUR:3.05},months:{}};
   var LS="income-plan-v3", LS_OLD="income-plan-2026-12-v2";
   var idx=0, cur="", curY=0, curM=0, curDays=31, builtFor="";
   var db=null, ref=null, timer=null, W=[], R={};
   var $=function(id){return document.getElementById(id)};
   var fmt=function(n){return Math.round(n).toLocaleString("en-US")};
-  var usd=function(n){return "$"+Math.round(n/ST.rate).toLocaleString("en-US")};
+  var usd=function(n){var r=ST.rates[ST.cur];if(ST.cur==="none"||!(r>0))return "";return (ST.cur==="EUR"?"€":"$")+Math.round(n/r).toLocaleString("en-US")};
+  var withFx=function(n){var f=usd(n);return gel(n)+(f?" · "+f:"")};
   var gel=function(n){return fmt(n)+" ₾"};
   var keyOf=function(y,m){return y+"-"+(m<9?"0":"")+(m+1)};
 
@@ -251,7 +255,7 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
       var w=W[i], isCur=(t>=r[0]&&t<=r[1]);
       w.det.className="card week"+(isCur?" cur":"");
       w.h2.textContent="კვირა "+(i+1)+" · "+r[0]+"–"+r[1]+(isCur?" · ახლა":"");
-      w.wl.textContent="მიზანი "+gel(c.goal[i])+" ("+usd(c.goal[i])+") · გამომუშავებული "+gel(c.earnedW[i]);
+      w.wl.textContent="მიზანი "+gel(c.goal[i])+" · გამომუშავებული "+gel(c.earnedW[i]);
       var ci=c.carryIn[i];
       w.wc.textContent=ci>=1?"გადმოსული წინა კვირიდან: +"+gel(ci):(ci<=-1?"ჭარბი წინა კვირიდან: −"+gel(-ci):"");
       w.wc.hidden=!w.wc.textContent;
@@ -273,11 +277,11 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
       var st=x.st;st.className="st num";
       if(f){
         var df=+M.actual[d]-(rest?0:c.base[wi]);
-        st.textContent=(df>=0?"+":"−")+fmt(Math.abs(df))+" ₾ · "+(df>=0?"+":"−")+usd(Math.abs(df));
+        st.textContent=(df>=0?"+":"−")+fmt(Math.abs(df))+" ₾";
         st.className="st num "+(df>=0?"pos":"neg");
       }else if(rest){st.textContent="დასვენება"}
       else if(done){st.textContent="კვირის მიზანი შესრულდა"}
-      else{st.textContent="მიზანი "+fmt(tgt)+" ₾ · "+usd(tgt)}
+      else{st.textContent="მიზანი "+fmt(tgt)+" ₾"}
     }
     var wb=$("warn");
     if(missing.length){
@@ -287,8 +291,8 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
     }else wb.hidden=true;
 
     $("earned").textContent=gel(c.earned);$("earnedUsd").textContent=usd(c.earned);
-    $("tgt").textContent=gel(M.target)+" · "+usd(M.target);
-    $("left").textContent=gel(c.remaining)+" · "+usd(c.remaining);
+    $("tgt").textContent=withFx(M.target);
+    $("left").textContent=withFx(c.remaining);
     var pct=M.target>0?Math.min(100,c.earned/M.target*100):0;
     $("pfill").style.width=pct+"%";$("pbar").setAttribute("aria-valuenow",Math.round(pct));
 
@@ -299,10 +303,10 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
       parts.push("საწყისი გეგმა: "+gel(ab)+" დღეში");
     }else if(c.adjW[q]===null){
       $("adj").textContent="კვირაში დღეები აღარ დარჩა";$("adjUsd").textContent="";
-      parts.push("კვირას აკლია "+gel(rw)+" · "+usd(rw));
+      parts.push("კვირას აკლია "+gel(rw));
     }else{
-      $("adj").textContent=gel(c.adjW[q])+" დღეში";$("adjUsd").textContent=usd(c.adjW[q])+" დღეში";
-      parts.push("კვირას აკლია "+gel(rw)+" · "+usd(rw));
+      $("adj").textContent=gel(c.adjW[q])+" დღეში";$("adjUsd").textContent="";
+      parts.push("კვირას აკლია "+gel(rw));
       parts.push("დარჩენილია "+c.futW[q]+" სამუშაო დღე");
       parts.push("საწყისი გეგმა: "+gel(ab)+" დღეში");
     }
@@ -311,7 +315,9 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
 
     $("tgtLbl").textContent="თვის მიზანი (₾) · "+MN[curM]+" "+curY;
     if(document.activeElement!==$("target"))$("target").value=M.target;
-    if(document.activeElement!==$("rate"))$("rate").value=ST.rate;
+    var sym=ST.cur==="EUR"?"€":"$";
+    $("cur").value=ST.cur;$("rateWrap").hidden=(ST.cur==="none");$("rateLbl").textContent="კურსი (₾ / "+sym+")";
+    if(document.activeElement!==$("rate"))$("rate").value=ST.rates[ST.cur]||"";
     if(document.activeElement!==$("cap"))$("cap").value=ST.cap;
     $("mon").value=String(idx);
     $("prev").disabled=idx<=0;$("next").disabled=idx>=MONTHS.length-1;
@@ -335,7 +341,9 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
   }
   function merge(o){
     if(!o||typeof o!=="object") return;
-    if(typeof o.rate==="number"&&o.rate>0)ST.rate=o.rate;
+    if(typeof o.rate==="number"&&o.rate>0)ST.rates.USD=o.rate;
+    if(o.rates&&typeof o.rates==="object"){["USD","EUR"].forEach(function(k){if(typeof o.rates[k]==="number"&&o.rates[k]>0)ST.rates[k]=o.rates[k]})}
+    if(o.cur==="USD"||o.cur==="EUR"||o.cur==="none")ST.cur=o.cur;
     if(typeof o.cap==="number"&&o.cap>0)ST.cap=o.cap;
     if(o.months&&typeof o.months==="object"){
       ST.months={};
@@ -344,7 +352,7 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
   }
   function migrateOld(o){
     if(!o||typeof o!=="object"||!o.actual||Array.isArray(o.actual)) return false;
-    if(typeof o.rate==="number"&&o.rate>0)ST.rate=o.rate;
+    if(typeof o.rate==="number"&&o.rate>0)ST.rates.USD=o.rate;
     ST.months["2026-12"]=cleanMonth(o);
     return true;
   }
@@ -363,7 +371,8 @@ label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
     });
   }
   bind("target",function(v){mset().target=v});
-  bind("rate",function(v){ST.rate=v});
+  bind("rate",function(v){if(ST.cur!=="none")ST.rates[ST.cur]=v});
+  $("cur").addEventListener("change",function(){var v=$("cur").value;ST.cur=(v==="USD"||v==="EUR")?v:"none";changed()});
   bind("cap",function(v){ST.cap=v});
 
   // start on the month that contains today (or the nearest one in range)
